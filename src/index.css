@@ -1,0 +1,26 @@
+@import "tailwindcss";
+@plugin "daisyui";
+
+:root {
+  --b1: #fde047; /* base-100: yellow-300 */
+  --b2: #facc15; /* base-200: yellow-400 */
+  --b3: #eab308; /* base-300: yellow-500 */
+  --bc: #000000; /* base-content: black for text on light background */
+  --p: #f59e0b; /* primary: yellow-500 */
+  --pc: #ffffff; /* primary-content: white */
+  --s: #d97706; /* secondary: yellow-600 */
+  --sc: #ffffff; /* secondary-content: white */
+  --a: #92400e; /* accent: yellow-700 */
+  --ac: #ffffff; /* accent-content: white */
+  --n: #713f12; /* neutral: yellow-800 */
+  --nc: #ffffff; /* neutral-content: white */
+  --nf: #fde047; /* neutral-focus */
+  --in: #fde047; /* info */
+  --inc: #000000; /* info-content */
+  --su: #65a30d; /* success: green */
+  --suc: #ffffff; /* success-content */
+  --wa: #f59e0b; /* warning: yellow */
+  --wac: #000000; /* warning-content */
+  --er: #dc2626; /* error: red */
+  --erc: #ffffff; /* error-content */
+}
