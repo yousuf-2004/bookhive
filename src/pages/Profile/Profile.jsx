@@ -1,242 +1,121 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
+import { FiBookOpen, FiEdit2, FiFileText, FiHeart, FiMapPin, FiPlus, FiRepeat, FiShare2 } from 'react-icons/fi';
 import { useAuth } from '../../contexts/AuthContext';
-import { useNavigate } from 'react-router-dom';
+import { useToast } from '../../contexts/ToastContext';
+import { api } from '../../lib/api';
+import { Avatar, ErrorAlert } from '../../components/common/ui';
+
+const FIELDS = [
+    { name: 'name', label: 'Name', placeholder: 'Your name' },
+    { name: 'location', label: 'Location', placeholder: 'City, Country' },
+    { name: 'avatar', label: 'Avatar URL', placeholder: 'https://example.com/avatar.jpg', type: 'url' },
+];
 
 export default function Profile() {
-  const { user, token } = useAuth();
-  const navigate = useNavigate();
-  const [profile, setProfile] = useState({
-    name: '',
-    email: '',
-    bio: '',
-    location: '',
-    avatar: ''
-  });
-  const [isEditing, setIsEditing] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+    const { user, setUser } = useAuth();
+    const notify = useToast();
+    const [stats, setStats] = useState(null);
+    const [editing, setEditing] = useState(false);
+    const [form, setForm] = useState(user);
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState('');
 
-  useEffect(() => {
-    if (!user) {
-      navigate('/sign-in');
-      return;
-    }
-    fetchProfile();
-  }, [user, token]);
+    useEffect(() => {
+        api('/profile/stats').then(setStats).catch(() => setStats({}));
+    }, []);
 
-  const fetchProfile = async () => {
-    try {
-      const res = await fetch('http://localhost:8080/profile', {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setProfile(data);
-      }
-    } catch (err) {
-      console.error('Failed to fetch profile:', err);
-    }
-  };
+    const startEdit = () => {
+        setForm({ name: user.name, bio: user.bio, location: user.location, avatar: user.avatar });
+        setError('');
+        setEditing(true);
+    };
 
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setProfile(prev => ({ ...prev, [name]: value }));
-  };
+    const onChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    setError('');
-    setSuccess('');
+    const handleSubmit = async (e) => {
+        e.preventDefault();
+        setSaving(true);
+        setError('');
+        try {
+            setUser(await api('/profile', { method: 'PUT', body: form }));
+            setEditing(false);
+            notify('Profile updated');
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setSaving(false);
+        }
+    };
 
-    try {
-      const res = await fetch('http://localhost:8080/profile', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          name: profile.name,
-          bio: profile.bio,
-          location: profile.location,
-          avatar: profile.avatar
-        })
-      });
+    const statCards = [
+        { key: 'read', label: 'Books read', icon: FiBookOpen, to: '/listed-books' },
+        { key: 'pagesRead', label: 'Pages read', icon: FiFileText, to: '/pages-to-read' },
+        { key: 'wishlist', label: 'Wishlist', icon: FiHeart, to: '/listed-books' },
+        { key: 'borrowed', label: 'Borrowed', icon: FiRepeat, to: '/listed-books' },
+        { key: 'posts', label: 'Shared books', icon: FiShare2, to: '/profile/posts' },
+    ];
 
-      if (res.ok) {
-        setSuccess('Profile updated successfully!');
-        setIsEditing(false);
-        setTimeout(() => setSuccess(''), 3000);
-      } else {
-        setError('Failed to update profile');
-      }
-    } catch (err) {
-      setError('Error updating profile: ' + err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
+    return (
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+            <div className="card bg-base-100 border border-base-300 mb-6">
+                <div className="card-body">
+                    <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 text-center sm:text-left">
+                        <Avatar user={user} size="w-24 text-3xl" />
+                        <div className="flex-1 min-w-0">
+                            <h1 className="text-3xl font-bold">{user.name || 'Add your name'}</h1>
+                            <p className="text-base-content/60">{user.email}</p>
+                            {user.location && <p className="flex items-center justify-center sm:justify-start gap-1 text-sm text-base-content/60 mt-1"><FiMapPin /> {user.location}</p>}
+                            {!editing && <p className="mt-3 text-base-content/80">{user.bio || <span className="italic text-base-content/50">No bio yet — tell other readers about yourself.</span>}</p>}
+                        </div>
+                        {!editing && <button onClick={startEdit} className="btn btn-outline"><FiEdit2 /> Edit Profile</button>}
+                    </div>
 
-  return (
-    <div className="min-h-screen bg-base-200 py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-2xl mx-auto">
-        {/* Profile Header */}
-        <div className="card bg-white shadow-lg mb-6">
-          <div className="card-body">
-            <div className="flex items-center gap-4 mb-6">
-              {profile.avatar ? (
-                <img 
-                  src={profile.avatar} 
-                  alt={profile.name}
-                  className="w-24 h-24 rounded-full object-cover"
-                />
-              ) : (
-                <div className="w-24 h-24 rounded-full bg-primary flex items-center justify-center">
-                  <span className="text-3xl text-white font-bold">
-                    {profile.name?.charAt(0)?.toUpperCase() || 'U'}
-                  </span>
+                    {editing && (
+                        <form onSubmit={handleSubmit} className="mt-6 grid sm:grid-cols-2 gap-x-4">
+                            {FIELDS.map((f) => (
+                                <fieldset key={f.name} className="fieldset">
+                                    <legend className="fieldset-legend">{f.label}</legend>
+                                    <input name={f.name} type={f.type || 'text'} value={form[f.name] || ''} onChange={onChange} placeholder={f.placeholder} className="input w-full" />
+                                </fieldset>
+                            ))}
+                            <fieldset className="fieldset sm:col-span-2">
+                                <legend className="fieldset-legend">Bio</legend>
+                                <textarea name="bio" value={form.bio || ''} onChange={onChange} rows={3} maxLength={500} placeholder="Favourite genres, authors, what you're reading…" className="textarea w-full" />
+                            </fieldset>
+                            <div className="sm:col-span-2 flex flex-col gap-3 mt-2">
+                                <ErrorAlert message={error} />
+                                <div className="flex gap-3 justify-end">
+                                    <button type="button" onClick={() => setEditing(false)} className="btn btn-ghost">Cancel</button>
+                                    <button type="submit" disabled={saving} className="btn btn-primary">
+                                        {saving && <span className="loading loading-spinner loading-sm" />} Save Changes
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    )}
                 </div>
-              )}
-              <div className="flex-1">
-                <h1 className="text-3xl font-bold">{profile.name}</h1>
-                <p className="text-gray-600">{profile.email}</p>
-                {profile.location && (
-                  <p className="text-sm text-gray-500 mt-1">📍 {profile.location}</p>
-                )}
-              </div>
-              <button
-                onClick={() => setIsEditing(!isEditing)}
-                className="btn btn-primary"
-              >
-                {isEditing ? 'Cancel' : 'Edit Profile'}
-              </button>
             </div>
 
-            {profile.bio && !isEditing && (
-              <p className="text-gray-700 mb-4">{profile.bio}</p>
-            )}
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
+                {statCards.map(({ key, label, icon: Icon, to }) => (
+                    <Link key={key} to={to} className="card bg-base-100 border border-base-300 hover:border-primary transition">
+                        <div className="card-body items-center text-center p-5">
+                            <Icon className="text-2xl text-primary" />
+                            <div className="text-3xl font-bold">
+                                {stats ? (stats[key] ?? 0).toLocaleString() : <span className="loading loading-dots loading-sm" />}
+                            </div>
+                            <div className="text-sm text-base-content/60">{label}</div>
+                        </div>
+                    </Link>
+                ))}
+            </div>
 
-            {/* Edit Form */}
-            {isEditing && (
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="form-control">
-                  <label className="label">
-                    <span className="label-text">Name</span>
-                  </label>
-                  <input
-                    type="text"
-                    name="name"
-                    value={profile.name}
-                    onChange={handleInputChange}
-                    className="input input-bordered"
-                  />
-                </div>
-
-                <div className="form-control">
-                  <label className="label">
-                    <span className="label-text">Bio</span>
-                  </label>
-                  <textarea
-                    name="bio"
-                    value={profile.bio}
-                    onChange={handleInputChange}
-                    className="textarea textarea-bordered h-24"
-                    placeholder="Tell others about yourself..."
-                  />
-                </div>
-
-                <div className="form-control">
-                  <label className="label">
-                    <span className="label-text">Location</span>
-                  </label>
-                  <input
-                    type="text"
-                    name="location"
-                    value={profile.location}
-                    onChange={handleInputChange}
-                    className="input input-bordered"
-                    placeholder="City, Country"
-                  />
-                </div>
-
-                <div className="form-control">
-                  <label className="label">
-                    <span className="label-text">Avatar URL</span>
-                  </label>
-                  <input
-                    type="text"
-                    name="avatar"
-                    value={profile.avatar}
-                    onChange={handleInputChange}
-                    className="input input-bordered"
-                    placeholder="https://example.com/avatar.jpg"
-                  />
-                </div>
-
-                {error && (
-                  <div className="alert alert-error">
-                    <span>{error}</span>
-                  </div>
-                )}
-
-                {success && (
-                  <div className="alert alert-success">
-                    <span>{success}</span>
-                  </div>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="btn btn-primary w-full"
-                >
-                  {loading ? 'Saving...' : 'Save Changes'}
-                </button>
-              </form>
-            )}
-          </div>
+            <div className="grid sm:grid-cols-3 gap-4">
+                <Link to="/profile/create-post" className="btn btn-primary"><FiPlus /> Share a Book</Link>
+                <Link to="/profile/posts" className="btn btn-outline">My Posts</Link>
+                <Link to={`/user/${user.id}`} className="btn btn-ghost border-base-300">View Public Profile</Link>
+            </div>
         </div>
-
-        {/* User Stats */}
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mb-8">
-          <div className="card bg-white shadow">
-            <div className="card-body text-center">
-              <div className="text-3xl font-bold text-primary">0</div>
-              <div className="text-sm text-gray-600">Posts</div>
-            </div>
-          </div>
-          <div className="card bg-white shadow">
-            <div className="card-body text-center">
-              <div className="text-3xl font-bold text-primary">0</div>
-              <div className="text-sm text-gray-600">Followers</div>
-            </div>
-          </div>
-          <div className="card bg-white shadow">
-            <div className="card-body text-center">
-              <div className="text-3xl font-bold text-primary">0</div>
-              <div className="text-sm text-gray-600">Following</div>
-            </div>
-          </div>
-        </div>
-
-        {/* Navigation Buttons */}
-        <div className="flex gap-4 mb-8">
-          <button
-            onClick={() => navigate('/profile/posts')}
-            className="btn btn-outline flex-1"
-          >
-            My Posts
-          </button>
-          <button
-            onClick={() => navigate('/profile/create-post')}
-            className="btn btn-primary flex-1"
-          >
-            + Create Post
-          </button>
-        </div>
-      </div>
-    </div>
-  );
+    );
 }

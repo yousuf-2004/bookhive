@@ -1,14 +1,15 @@
 {
   "name": "bookhive",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "backend": "cd backend && go run main.go"
+    "backend": "cd backend && go run .",
+    "test:backend": "cd backend && go test ./..."
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.1.4",
@@ -16,7 +17,6 @@
     "react-dom": "^19.0.0",
     "react-icons": "^5.5.0",
     "react-router": "^7.5.1",
-    "react-router-dom": "^7.12.0",
     "react-tabs": "^6.1.0",
     "recharts": "^2.15.2",
     "tailwindcss": "^4.1.4"

@@ -1,68 +1,49 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { api, tokenStore } from '../lib/api';
 
-const AuthContext = createContext();
+const AuthContext = createContext(null);
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useAuth = () => useContext(AuthContext);
 
 export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(null);
-    const [showAuthModal, setShowAuthModal] = useState(false);
+    const [loading, setLoading] = useState(() => Boolean(tokenStore.get()));
 
-    useEffect(() => {
-        const token = localStorage.getItem('token');
-        const storedUser = localStorage.getItem('user');
-        if (token && storedUser) {
-            setUser(JSON.parse(storedUser));
-        } else {
-            setShowAuthModal(true);
-        }
+    const signOut = useCallback(() => {
+        tokenStore.clear();
+        setUser(null);
     }, []);
 
-    const signIn = async (email, password) => {
-        const response = await fetch('http://localhost:8080/login', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ email, password }),
-        });
-        if (!response.ok) {
-            const error = await response.json();
-            throw new Error(error.error || 'Login failed');
-        }
-        const data = await response.json();
-        localStorage.setItem('token', data.token);
-        const userData = { email };
-        setUser(userData);
-        localStorage.setItem('user', JSON.stringify(userData));
-        setShowAuthModal(false);
+    // Restore the session from a stored token.
+    useEffect(() => {
+        if (!tokenStore.get()) return;
+        api('/profile')
+            .then(setUser)
+            .catch(() => signOut())
+            .finally(() => setLoading(false));
+    }, [signOut]);
+
+    // Any 401 from the API (expired token) logs the user out.
+    useEffect(() => {
+        window.addEventListener('bookhive:unauthorized', signOut);
+        return () => window.removeEventListener('bookhive:unauthorized', signOut);
+    }, [signOut]);
+
+    const handleAuth = ({ token, user }) => {
+        tokenStore.set(token);
+        setUser(user);
+        return user;
     };
 
-    const signUp = async (name, email, password) => {
-        const response = await fetch('http://localhost:8080/register', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ email, password }),
-        });
-        if (!response.ok) {
-            const error = await response.json();
-            throw new Error(error.error || 'Registration failed');
-        }
-        // After register, auto sign in
-        await signIn(email, password);
-    };
+    const signIn = async (email, password) =>
+        handleAuth(await api('/login', { method: 'POST', body: { email, password }, auth: false }));
 
-    const signOut = () => {
-        setUser(null);
-        localStorage.removeItem('user');
-        localStorage.removeItem('token');
-        setShowAuthModal(true);
-    };
+    const signUp = async (name, email, password) =>
+        handleAuth(await api('/register', { method: 'POST', body: { name, email, password }, auth: false }));
 
     return (
-        <AuthContext.Provider value={{ user, showAuthModal, setShowAuthModal, signIn, signUp, signOut }}>
+        <AuthContext.Provider value={{ user, loading, signIn, signUp, signOut, setUser }}>
             {children}
         </AuthContext.Provider>
     );

@@ -1,220 +1,86 @@
-import { useState, useEffect } from 'react';
-import { useAuth } from '../../contexts/AuthContext';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
+import { FiEdit2, FiPlus, FiTrash2 } from 'react-icons/fi';
+import PostCard from '../../components/Posts/PostCard';
+import PostForm from '../../components/Posts/PostForm';
+import { EmptyState, ErrorAlert, PageHeader, Spinner } from '../../components/common/ui';
+import { api } from '../../lib/api';
+import { useToast } from '../../contexts/ToastContext';
 
 export default function MyPosts() {
-  const { user, token } = useAuth();
-  const navigate = useNavigate();
-  const [posts, setPosts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [editingId, setEditingId] = useState(null);
-  const [editFormData, setEditFormData] = useState({});
+    const notify = useToast();
+    const [posts, setPosts] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
+    const [editing, setEditing] = useState(null);
 
-  useEffect(() => {
-    if (!user) {
-      navigate('/sign-in');
-      return;
-    }
-    fetchPosts();
-  }, [user, token]);
+    useEffect(() => {
+        api('/my-posts')
+            .then(setPosts)
+            .catch((e) => setError(e.message))
+            .finally(() => setLoading(false));
+    }, []);
 
-  const fetchPosts = async () => {
-    try {
-      const res = await fetch('http://localhost:8080/my-posts', {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setPosts(data || []);
-      }
-    } catch (err) {
-      setError('Failed to load posts: ' + err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleDelete = async (postId) => {
-    if (window.confirm('Are you sure you want to delete this post?')) {
-      try {
-        const res = await fetch(`http://localhost:8080/posts/${postId}`, {
-          method: 'DELETE',
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-        if (res.ok) {
-          setPosts(posts.filter(p => p.id !== postId));
+    const handleDelete = async (post) => {
+        if (!window.confirm(`Delete "${post.title}"? This cannot be undone.`)) return;
+        try {
+            await api(`/posts/${post.id}`, { method: 'DELETE' });
+            setPosts((p) => p.filter((x) => x.id !== post.id));
+            notify('Post deleted', 'info');
+        } catch (e) {
+            notify(e.message, 'error');
         }
-      } catch (err) {
-        console.error('Failed to delete post:', err);
-      }
-    }
-  };
+    };
 
-  const handleEditStart = (post) => {
-    setEditingId(post.id);
-    setEditFormData({
-      title: post.title,
-      description: post.description,
-      genre: post.genre,
-      condition: post.condition,
-      postType: post.postType,
-      image: post.image
-    });
-  };
+    const handleUpdate = async (form) => {
+        const updated = await api(`/posts/${editing.id}`, { method: 'PUT', body: form });
+        setPosts((p) => p.map((x) => (x.id === updated.id ? { ...x, ...updated } : x)));
+        setEditing(null);
+        notify('Post updated');
+    };
 
-  const handleEditChange = (field, value) => {
-    setEditFormData(prev => ({ ...prev, [field]: value }));
-  };
-
-  const handleEditSubmit = async (postId) => {
-    try {
-      const res = await fetch(`http://localhost:8080/posts/${postId}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify(editFormData)
-      });
-      if (res.ok) {
-        fetchPosts();
-        setEditingId(null);
-      }
-    } catch (err) {
-      console.error('Failed to update post:', err);
-    }
-  };
-
-  if (loading) {
     return (
-      <div className="min-h-screen bg-base-200 py-12 flex items-center justify-center">
-        <span className="loading loading-spinner loading-lg"></span>
-      </div>
-    );
-  }
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+            <PageHeader title="My Posts" subtitle="Books you've shared with the community.">
+                <Link to="/profile/create-post" className="btn btn-primary"><FiPlus /> New Post</Link>
+            </PageHeader>
+            <ErrorAlert message={error} />
 
-  return (
-    <div className="min-h-screen bg-base-200 py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-4xl mx-auto">
-        <div className="flex justify-between items-center mb-8">
-          <h1 className="text-3xl font-bold">My Posts</h1>
-          <button
-            onClick={() => navigate('/profile/create-post')}
-            className="btn btn-primary"
-          >
-            + New Post
-          </button>
-        </div>
-
-        {error && (
-          <div className="alert alert-error mb-4">
-            <span>{error}</span>
-          </div>
-        )}
-
-        {posts.length === 0 ? (
-          <div className="card bg-white shadow-lg">
-            <div className="card-body text-center py-12">
-              <h3 className="text-2xl font-bold mb-2">No posts yet</h3>
-              <p className="text-gray-600 mb-4">Start sharing books with the community!</p>
-              <button
-                onClick={() => navigate('/profile/create-post')}
-                className="btn btn-primary w-full"
-              >
-                Create Your First Post
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="grid gap-4">
-            {posts.map(post => (
-              <div key={post.id} className="card bg-white shadow-lg">
-                <div className="card-body">
-                  {editingId === post.id ? (
-                    // Edit Mode
-                    <div className="space-y-4">
-                      <input
-                        type="text"
-                        value={editFormData.title}
-                        onChange={(e) => handleEditChange('title', e.target.value)}
-                        className="input input-bordered"
-                        placeholder="Book title"
-                      />
-                      <textarea
-                        value={editFormData.description}
-                        onChange={(e) => handleEditChange('description', e.target.value)}
-                        className="textarea textarea-bordered"
-                        placeholder="Description"
-                      />
-                      <select
-                        value={editFormData.postType}
-                        onChange={(e) => handleEditChange('postType', e.target.value)}
-                        className="select select-bordered"
-                      >
-                        <option value="lend">Lend</option>
-                        <option value="sell">Sell</option>
-                        <option value="donate">Donate</option>
-                      </select>
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => handleEditSubmit(post.id)}
-                          className="btn btn-sm btn-success"
-                        >
-                          Save
-                        </button>
-                        <button
-                          onClick={() => setEditingId(null)}
-                          className="btn btn-sm btn-ghost"
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    // View Mode
-                    <div className="flex gap-4">
-                      {post.image && (
-                        <img
-                          src={post.image}
-                          alt={post.title}
-                          className="w-24 h-32 object-cover rounded"
+            {loading ? (
+                <Spinner />
+            ) : posts.length === 0 ? (
+                <EmptyState
+                    title="No posts yet"
+                    message="Share a book you'd like to lend, sell or donate."
+                    action={<Link to="/profile/create-post" className="btn btn-primary btn-sm">Create your first post</Link>}
+                />
+            ) : (
+                <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {posts.map((post) => (
+                        <PostCard
+                            key={post.id}
+                            post={post}
+                            showOwner={false}
+                            actions={
+                                <>
+                                    <button onClick={() => setEditing(post)} className="btn btn-sm btn-ghost"><FiEdit2 /> Edit</button>
+                                    <button onClick={() => handleDelete(post)} className="btn btn-sm btn-ghost text-error"><FiTrash2 /> Delete</button>
+                                </>
+                            }
                         />
-                      )}
-                      <div className="flex-1">
-                        <h2 className="text-xl font-bold">{post.title}</h2>
-                        <p className="text-sm text-gray-600">{post.description}</p>
-                        <div className="flex gap-2 mt-3 flex-wrap">
-                          <div className="badge badge-primary">{post.postType}</div>
-                          {post.genre && <div className="badge badge-secondary">{post.genre}</div>}
-                          <div className="badge badge-accent">{post.condition}</div>
-                        </div>
-                        <p className="text-xs text-gray-500 mt-2">
-                          Posted {new Date(post.createdAt).toLocaleDateString()}
-                        </p>
-                      </div>
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => handleEditStart(post)}
-                          className="btn btn-sm btn-ghost"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          onClick={() => handleDelete(post.id)}
-                          className="btn btn-sm btn-error text-white"
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </div>
-                  )}
+                    ))}
                 </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
+            )}
+
+            {editing && (
+                <div className="modal modal-open" role="dialog" aria-modal="true" aria-label="Edit post">
+                    <div className="modal-box max-w-2xl">
+                        <h3 className="text-2xl font-bold mb-4">Edit Post</h3>
+                        <PostForm initial={editing} submitLabel="Save Changes" onSubmit={handleUpdate} onCancel={() => setEditing(null)} />
+                    </div>
+                    <div className="modal-backdrop" onClick={() => setEditing(null)}></div>
+                </div>
+            )}
+        </div>
+    );
 }

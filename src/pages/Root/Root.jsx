@@ -1,25 +1,26 @@
-import React from 'react';
+import { useEffect } from 'react';
+import { Outlet, useLocation, useNavigation } from 'react-router';
 import Navbar from '../../components/Header/Navbar';
-import { Outlet } from 'react-router';
 import Footer from '../../components/Footer/Footer';
-import SignInModal from '../../components/SignInModal/SignInModal';
-import { useAuth } from '../../contexts/AuthContext';
 
 const Root = () => {
-    const { user, showAuthModal, setShowAuthModal } = useAuth();
+    const { pathname } = useLocation();
+    const navigation = useNavigation();
 
-    React.useEffect(() => {
-        if (!user) {
-            setShowAuthModal(true);
-        }
-    }, [user, setShowAuthModal]);
+    useEffect(() => {
+        window.scrollTo(0, 0);
+    }, [pathname]);
 
     return (
-        <div>
-            <Navbar></Navbar>
-            <Outlet></Outlet>
-            <Footer></Footer>
-            <SignInModal isOpen={showAuthModal} onClose={() => setShowAuthModal(false)} />
+        <div className="min-h-screen flex flex-col">
+            <Navbar />
+            {navigation.state === 'loading' && (
+                <progress className="progress progress-primary w-full h-1 fixed top-0 z-50 rounded-none" aria-label="Loading page"></progress>
+            )}
+            <main className="flex-1">
+                <Outlet />
+            </main>
+            <Footer />
         </div>
     );
 };
