@@ -1,44 +1,63 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 
 const Banner = ({ books = [] }) => {
-    const navigate = useNavigate();
-    const [currentIndex, setCurrentIndex] = useState(0);
+    const [index, setIndex] = useState(0);
 
-    // Auto-rotate every 5 seconds
     useEffect(() => {
-        if (books.length === 0) return;
-        const timer = setInterval(() => {
-            setCurrentIndex((prev) => (prev + 1) % books.length);
-        }, 5000);
+        if (books.length < 2) return;
+        const timer = setInterval(() => setIndex((i) => (i + 1) % books.length), 5000);
         return () => clearInterval(timer);
     }, [books.length]);
 
-    const currentBook = books[currentIndex];
+    const book = books[index];
 
     return (
-        <div className='lg:px-28 px-5 lg:py-10 py-5'>
-            <div className="hero bg-base-200 rounded-4xl">
-                <div className="hero-content flex-col lg:flex-row-reverse md:px-36 text-center lg:text-left">
-                    <div className="w-full md:max-w-sm h-96 flex items-center justify-center overflow-hidden rounded-lg bg-white">
-                        <img
-                            src={currentBook?.image || ''}
-                            alt={currentBook?.bookName || ''}
-                            className="w-auto h-full object-contain transition-all duration-500"
-                        />
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 lg:pt-12">
+            <div className="rounded-box bg-gradient-to-br from-amber-100 via-base-200 to-orange-100 border border-base-300 overflow-hidden">
+                <div className="grid lg:grid-cols-2 gap-10 items-center p-8 md:p-14">
+                    <div className="text-center lg:text-left">
+                        <span className="badge badge-primary badge-soft mb-4">Your reading companion</span>
+                        <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold leading-tight">
+                            Curated reads to elevate your thinking.
+                        </h1>
+                        <p className="mt-5 text-lg text-base-content/70 max-w-xl mx-auto lg:mx-0">
+                            Track what you have read, build a wishlist, visualise your progress, and swap books with readers near you.
+                        </p>
+                        <div className="mt-8 flex flex-wrap gap-3 justify-center lg:justify-start">
+                            <a href="#books" className="btn btn-primary btn-lg">Explore Books</a>
+                            <Link to="/listed-books" className="btn btn-outline btn-lg">View Your List</Link>
+                        </div>
                     </div>
-                    <div>
-                        <h1 className="text-5xl font-bold">Curated reads to elevate your thinking.</h1>
-                        <button 
-                            onClick={() => navigate('/listed-books')}
-                            className="btn bg-[#f59e0b] text-white hover:border hover:border-[#f59e0b] hover:text-[#f59e0b] hover:bg-base-200 my-6"
-                        >
-                            View the List
-                        </button>
-                    </div>
+                    {book && (
+                        <Link to={`/book-details/${book.bookId}`} className="flex flex-col items-center group" aria-label={`View ${book.bookName}`}>
+                            <div className="h-80 md:h-96 flex items-center justify-center">
+                                <img
+                                    key={book.bookId}
+                                    src={book.image}
+                                    alt={book.bookName}
+                                    className="max-h-full w-auto rounded-lg shadow-2xl transition-transform duration-500 group-hover:-translate-y-1"
+                                />
+                            </div>
+                            <p className="mt-5 font-display text-xl font-semibold">{book.bookName}</p>
+                            <p className="text-base-content/60">{book.author}</p>
+                            <div className="flex gap-2 mt-4" role="tablist" aria-label="Featured book">
+                                {books.map((b, i) => (
+                                    <button
+                                        key={b.bookId}
+                                        type="button"
+                                        aria-label={`Show ${b.bookName}`}
+                                        aria-selected={i === index}
+                                        onClick={(e) => { e.preventDefault(); setIndex(i); }}
+                                        className={`h-2 rounded-full transition-all ${i === index ? 'w-6 bg-primary' : 'w-2 bg-base-content/20'}`}
+                                    />
+                                ))}
+                            </div>
+                        </Link>
+                    )}
                 </div>
             </div>
-        </div>
+        </section>
     );
 };
 
